@@ -12,12 +12,12 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/stdlib"
-	"gorm.io/gorm"
-	"gorm.io/gorm/callbacks"
-	"gorm.io/gorm/clause"
-	"gorm.io/gorm/logger"
-	"gorm.io/gorm/migrator"
-	"gorm.io/gorm/schema"
+	"github.com/ormy-go/ormy"
+	"github.com/ormy-go/ormy/callbacks"
+	"github.com/ormy-go/ormy/clause"
+	"github.com/ormy-go/ormy/logger"
+	"github.com/ormy-go/ormy/migrator"
+	"github.com/ormy-go/ormy/schema"
 )
 
 type Dialector struct {
@@ -30,7 +30,7 @@ type Config struct {
 	WithoutQuotingCheck  bool
 	PreferSimpleProtocol bool
 	WithoutReturning     bool
-	Conn                 gorm.ConnPool
+	Conn                 ormy.ConnPool
 	OptionOpenDB         []stdlib.OptionOpenDB
 }
 
@@ -39,11 +39,11 @@ var (
 	defaultIdentifierLength = 63 //maximum identifier length for postgres
 )
 
-func Open(dsn string) gorm.Dialector {
+func Open(dsn string) ormy.Dialector {
 	return &Dialector{&Config{DSN: dsn}}
 }
 
-func New(config Config) gorm.Dialector {
+func New(config Config) ormy.Dialector {
 	return &Dialector{Config: &config}
 }
 
@@ -51,7 +51,7 @@ func (dialector Dialector) Name() string {
 	return "postgres"
 }
 
-func (dialector Dialector) Apply(config *gorm.Config) error {
+func (dialector Dialector) Apply(config *ormy.Config) error {
 	if config.NamingStrategy == nil {
 		config.NamingStrategy = schema.NamingStrategy{
 			IdentifierMaxLength: defaultIdentifierLength,
@@ -74,7 +74,7 @@ func (dialector Dialector) Apply(config *gorm.Config) error {
 	return nil
 }
 
-func (dialector Dialector) Initialize(db *gorm.DB) (err error) {
+func (dialector Dialector) Initialize(db *ormy.DB) (err error) {
 	callbackConfig := &callbacks.Config{
 		CreateClauses: []string{"INSERT", "VALUES", "ON CONFLICT"},
 		UpdateClauses: []string{"UPDATE", "SET", "FROM", "WHERE"},
@@ -123,7 +123,7 @@ func (dialector Dialector) Initialize(db *gorm.DB) (err error) {
 	return
 }
 
-func (dialector Dialector) Migrator(db *gorm.DB) gorm.Migrator {
+func (dialector Dialector) Migrator(db *ormy.DB) ormy.Migrator {
 	return Migrator{migrator.Migrator{Config: migrator.Config{
 		DB:                          db,
 		Dialector:                   dialector,
@@ -135,7 +135,7 @@ func (dialector Dialector) DefaultValueOf(field *schema.Field) clause.Expression
 	return clause.Expr{SQL: "DEFAULT"}
 }
 
-func (dialector Dialector) BindVarTo(writer clause.Writer, stmt *gorm.Statement, v interface{}) {
+func (dialector Dialector) BindVarTo(writer clause.Writer, stmt *ormy.Statement, v interface{}) {
 	writer.WriteByte('$')
 	index := 0
 	varLen := len(stmt.Vars)
@@ -305,12 +305,12 @@ func (dialector Dialector) getSchemaCustomType(field *schema.Field) string {
 	return sqlType
 }
 
-func (dialector Dialector) SavePoint(tx *gorm.DB, name string) error {
+func (dialector Dialector) SavePoint(tx *ormy.DB, name string) error {
 	tx.Exec("SAVEPOINT " + name)
 	return nil
 }
 
-func (dialector Dialector) RollbackTo(tx *gorm.DB, name string) error {
+func (dialector Dialector) RollbackTo(tx *ormy.DB, name string) error {
 	tx.Exec("ROLLBACK TO SAVEPOINT " + name)
 	return nil
 }

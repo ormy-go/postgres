@@ -1,10 +1,10 @@
-module gorm.io/driver/postgres
+module github.com/ormy-go/postgres
 
 go 1.25.0
 
 require (
 	github.com/jackc/pgx/v5 v5.10.0
-	gorm.io/gorm v1.31.2
+	github.com/ormy-go/ormy v0.0.0-00010101000000-000000000000
 )
 
 require (
@@ -18,3 +18,7 @@ require (
 )
 
 retract v1.5.5 // Published accidentally.
+
+// shortcut: ormy has no tagged release yet, so this zero pseudo-version only resolves through the
+// replace below (local sibling checkout, also used by CI). Pin the first ormy tag before releasing this driver.
+replace github.com/ormy-go/ormy => ../ormy

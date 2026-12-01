@@ -3,7 +3,7 @@ package postgres
 import (
 	"testing"
 
-	"gorm.io/gorm/schema"
+	"github.com/ormy-go/ormy/schema"
 )
 
 func Test_DataTypeOf(t *testing.T) {
