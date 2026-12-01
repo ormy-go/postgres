@@ -5,7 +5,7 @@ import (
 	"testing"
 
 	"github.com/jackc/pgx/v5/pgconn"
-	"gorm.io/gorm"
+	"github.com/ormy-go/ormy"
 )
 
 func TestDialector_Translate(t *testing.T) {
@@ -24,22 +24,22 @@ func TestDialector_Translate(t *testing.T) {
 		{
 			name: "it should return ErrDuplicatedKey error if the status code is 23505",
 			args: args{err: &pgconn.PgError{Code: "23505"}},
-			want: gorm.ErrDuplicatedKey,
+			want: ormy.ErrDuplicatedKey,
 		},
 		{
 			name: "it should return ErrForeignKeyViolated error if the status code is 23503",
 			args: args{err: &pgconn.PgError{Code: "23503"}},
-			want: gorm.ErrForeignKeyViolated,
+			want: ormy.ErrForeignKeyViolated,
 		},
 		{
-			name: "it should return gorm.ErrInvalidField error if the status code is 42703",
+			name: "it should return ormy.ErrInvalidField error if the status code is 42703",
 			args: args{err: &pgconn.PgError{Code: "42703"}},
-			want: gorm.ErrInvalidField,
+			want: ormy.ErrInvalidField,
 		},
 		{
-			name: "it should return gorm.ErrCheckConstraintViolated error if the status code is 23514",
+			name: "it should return ormy.ErrCheckConstraintViolated error if the status code is 23514",
 			args: args{err: &pgconn.PgError{Code: "23514"}},
-			want: gorm.ErrCheckConstraintViolated,
+			want: ormy.ErrCheckConstraintViolated,
 		},
 	}
 	for _, tt := range tests {
@@ -68,7 +68,7 @@ func TestDialector_Translate_PreservesOriginalError(t *testing.T) {
 				Detail:         "Key (email)=(foo@bar.com) already exists.",
 				ConstraintName: "users_email_key",
 			},
-			wantGormErr: gorm.ErrDuplicatedKey,
+			wantGormErr: ormy.ErrDuplicatedKey,
 		},
 		{
 			name: "it should preserve original pgError detail on ErrForeignKeyViolated",
@@ -78,7 +78,7 @@ func TestDialector_Translate_PreservesOriginalError(t *testing.T) {
 				Detail:         "Key (user_id)=(999) is not present in table \"users\".",
 				ConstraintName: "orders_user_id_fkey",
 			},
-			wantGormErr: gorm.ErrForeignKeyViolated,
+			wantGormErr: ormy.ErrForeignKeyViolated,
 		},
 	}
 

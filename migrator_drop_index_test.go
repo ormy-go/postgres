@@ -7,11 +7,11 @@ import (
 	"sync"
 	"testing"
 
-	"gorm.io/gorm"
-	"gorm.io/gorm/logger"
+	"github.com/ormy-go/ormy"
+	"github.com/ormy-go/ormy/logger"
 )
 
-// recordingPool captures the SQL issued through a gorm.ConnPool so migrator
+// recordingPool captures the SQL issued through a ormy.ConnPool so migrator
 // statements can be asserted without a live PostgreSQL.
 type recordingPool struct {
 	mu      sync.Mutex
@@ -49,9 +49,9 @@ func (p *recordingPool) recorded() []string {
 	return append([]string(nil), p.queries...)
 }
 
-func openWithPool(t *testing.T, pool *recordingPool) *gorm.DB {
+func openWithPool(t *testing.T, pool *recordingPool) *ormy.DB {
 	t.Helper()
-	db, err := gorm.Open(New(Config{Conn: pool}), &gorm.Config{SkipDefaultTransaction: true, Logger: logger.Discard})
+	db, err := ormy.Open(New(Config{Conn: pool}), &ormy.Config{SkipDefaultTransaction: true, Logger: logger.Discard})
 	if err != nil {
 		t.Fatalf("open gorm with recording pool: %v", err)
 	}

@@ -7,10 +7,10 @@ import (
 	"strings"
 
 	"github.com/jackc/pgx/v5"
-	"gorm.io/gorm"
-	"gorm.io/gorm/clause"
-	"gorm.io/gorm/migrator"
-	"gorm.io/gorm/schema"
+	"github.com/ormy-go/ormy"
+	"github.com/ormy-go/ormy/clause"
+	"github.com/ormy-go/ormy/migrator"
+	"github.com/ormy-go/ormy/schema"
 )
 
 // See https://stackoverflow.com/questions/2204058/list-columns-with-indexes-in-postgresql
@@ -78,10 +78,10 @@ type Migrator struct {
 }
 
 // select querys ignore dryrun
-func (m Migrator) queryRaw(sql string, values ...interface{}) (tx *gorm.DB) {
+func (m Migrator) queryRaw(sql string, values ...interface{}) (tx *ormy.DB) {
 	queryTx := m.DB
 	if m.DB.DryRun {
-		queryTx = m.DB.Session(&gorm.Session{})
+		queryTx = m.DB.Session(&ormy.Session{})
 		queryTx.DryRun = false
 	}
 	return queryTx.Raw(sql, values...)
@@ -92,7 +92,7 @@ func (m Migrator) CurrentDatabase() (name string) {
 	return
 }
 
-func (m Migrator) BuildIndexOptions(opts []schema.IndexOption, stmt *gorm.Statement) (results []interface{}) {
+func (m Migrator) BuildIndexOptions(opts []schema.IndexOption, stmt *ormy.Statement) (results []interface{}) {
 	for _, opt := range opts {
 		str := stmt.Quote(opt.DBName)
 		if opt.Expression != "" {
@@ -113,7 +113,7 @@ func (m Migrator) BuildIndexOptions(opts []schema.IndexOption, stmt *gorm.Statem
 
 func (m Migrator) HasIndex(value interface{}, name string) bool {
 	var count int64
-	m.RunWithValue(value, func(stmt *gorm.Statement) error {
+	m.RunWithValue(value, func(stmt *ormy.Statement) error {
 		if stmt.Schema != nil {
 			if idx := stmt.Schema.LookIndex(name); idx != nil {
 				name = idx.Name
@@ -129,7 +129,7 @@ func (m Migrator) HasIndex(value interface{}, name string) bool {
 }
 
 func (m Migrator) CreateIndex(value interface{}, name string) error {
-	return m.RunWithValue(value, func(stmt *gorm.Statement) error {
+	return m.RunWithValue(value, func(stmt *ormy.Statement) error {
 		if stmt.Schema != nil {
 			if idx := stmt.Schema.LookIndex(name); idx != nil {
 				opts := m.BuildIndexOptions(idx.Fields, stmt)
@@ -171,7 +171,7 @@ func (m Migrator) CreateIndex(value interface{}, name string) error {
 }
 
 func (m Migrator) RenameIndex(value interface{}, oldName, newName string) error {
-	return m.RunWithValue(value, func(stmt *gorm.Statement) error {
+	return m.RunWithValue(value, func(stmt *ormy.Statement) error {
 		schema, _ := m.CurrentSchema(stmt, stmt.Table)
 		if schemaName, ok := schema.(string); ok {
 			// The table is qualified with an explicit schema: qualify the index too.
@@ -190,7 +190,7 @@ func (m Migrator) RenameIndex(value interface{}, oldName, newName string) error 
 }
 
 func (m Migrator) DropIndex(value interface{}, name string) error {
-	return m.RunWithValue(value, func(stmt *gorm.Statement) error {
+	return m.RunWithValue(value, func(stmt *ormy.Statement) error {
 		if stmt.Schema != nil {
 			if idx := stmt.Schema.LookIndex(name); idx != nil {
 				name = idx.Name
@@ -218,14 +218,14 @@ func (m Migrator) CreateTable(values ...interface{}) (err error) {
 		return
 	}
 	for _, value := range m.ReorderModels(values, false) {
-		if err = m.RunWithValue(value, func(stmt *gorm.Statement) error {
+		if err = m.RunWithValue(value, func(stmt *ormy.Statement) error {
 			if stmt.Schema != nil {
 				for _, fieldName := range stmt.Schema.DBNames {
 					field := stmt.Schema.FieldsByDBName[fieldName]
 					if field.Comment != "" {
 						if err := m.DB.Exec(
 							"COMMENT ON COLUMN ?.? IS ?",
-							m.CurrentTable(stmt), clause.Column{Name: field.DBName}, gorm.Expr(m.Migrator.Dialector.Explain("$1", field.Comment)),
+							m.CurrentTable(stmt), clause.Column{Name: field.DBName}, ormy.Expr(m.Migrator.Dialector.Explain("$1", field.Comment)),
 						).Error; err != nil {
 							return err
 						}
@@ -242,7 +242,7 @@ func (m Migrator) CreateTable(values ...interface{}) (err error) {
 
 func (m Migrator) HasTable(value interface{}) bool {
 	var count int64
-	m.RunWithValue(value, func(stmt *gorm.Statement) error {
+	m.RunWithValue(value, func(stmt *ormy.Statement) error {
 		currentSchema, curTable := m.CurrentSchema(stmt, stmt.Table)
 		return m.queryRaw("SELECT count(*) FROM information_schema.tables WHERE table_schema = ? AND table_name = ? AND table_type = ?", currentSchema, curTable, "BASE TABLE").Scan(&count).Error
 	})
@@ -251,9 +251,9 @@ func (m Migrator) HasTable(value interface{}) bool {
 
 func (m Migrator) DropTable(values ...interface{}) error {
 	values = m.ReorderModels(values, false)
-	tx := m.DB.Session(&gorm.Session{})
+	tx := m.DB.Session(&ormy.Session{})
 	for i := len(values) - 1; i >= 0; i-- {
-		if err := m.RunWithValue(values[i], func(stmt *gorm.Statement) error {
+		if err := m.RunWithValue(values[i], func(stmt *ormy.Statement) error {
 			return tx.Exec("DROP TABLE IF EXISTS ? CASCADE", m.CurrentTable(stmt)).Error
 		}); err != nil {
 			return err
@@ -268,13 +268,13 @@ func (m Migrator) AddColumn(value interface{}, field string) error {
 	}
 	m.resetPreparedStmts()
 
-	return m.RunWithValue(value, func(stmt *gorm.Statement) error {
+	return m.RunWithValue(value, func(stmt *ormy.Statement) error {
 		if stmt.Schema != nil {
 			if field := stmt.Schema.LookUpField(field); field != nil {
 				if field.Comment != "" {
 					if err := m.DB.Exec(
 						"COMMENT ON COLUMN ?.? IS ?",
-						m.CurrentTable(stmt), clause.Column{Name: field.DBName}, gorm.Expr(m.Migrator.Dialector.Explain("$1", field.Comment)),
+						m.CurrentTable(stmt), clause.Column{Name: field.DBName}, ormy.Expr(m.Migrator.Dialector.Explain("$1", field.Comment)),
 					).Error; err != nil {
 						return err
 					}
@@ -287,7 +287,7 @@ func (m Migrator) AddColumn(value interface{}, field string) error {
 
 func (m Migrator) HasColumn(value interface{}, field string) bool {
 	var count int64
-	m.RunWithValue(value, func(stmt *gorm.Statement) error {
+	m.RunWithValue(value, func(stmt *ormy.Statement) error {
 		name := field
 		if stmt.Schema != nil {
 			if field := stmt.Schema.LookUpField(field); field != nil {
@@ -305,7 +305,7 @@ func (m Migrator) HasColumn(value interface{}, field string) bool {
 	return count > 0
 }
 
-func (m Migrator) MigrateColumn(value interface{}, field *schema.Field, columnType gorm.ColumnType) error {
+func (m Migrator) MigrateColumn(value interface{}, field *schema.Field, columnType ormy.ColumnType) error {
 	// skip primary field
 	if !field.PrimaryKey {
 		if err := m.Migrator.MigrateColumn(value, field, columnType); err != nil {
@@ -313,7 +313,7 @@ func (m Migrator) MigrateColumn(value interface{}, field *schema.Field, columnTy
 		}
 	}
 
-	return m.RunWithValue(value, func(stmt *gorm.Statement) error {
+	return m.RunWithValue(value, func(stmt *ormy.Statement) error {
 		var description string
 		currentSchema, curTable := m.CurrentSchema(stmt, stmt.Table)
 		values := []interface{}{currentSchema, curTable, field.DBName, stmt.Table, currentSchema}
@@ -328,7 +328,7 @@ func (m Migrator) MigrateColumn(value interface{}, field *schema.Field, columnTy
 		if field.Comment != "" && comment != description {
 			if err := m.DB.Exec(
 				"COMMENT ON COLUMN ?.? IS ?",
-				m.CurrentTable(stmt), clause.Column{Name: field.DBName}, gorm.Expr(m.Migrator.Dialector.Explain("$1", field.Comment)),
+				m.CurrentTable(stmt), clause.Column{Name: field.DBName}, ormy.Expr(m.Migrator.Dialector.Explain("$1", field.Comment)),
 			).Error; err != nil {
 				return err
 			}
@@ -339,7 +339,7 @@ func (m Migrator) MigrateColumn(value interface{}, field *schema.Field, columnTy
 
 // AlterColumn alter value's `field` column' type based on schema definition
 func (m Migrator) AlterColumn(value interface{}, field string) error {
-	err := m.RunWithValue(value, func(stmt *gorm.Statement) error {
+	err := m.RunWithValue(value, func(stmt *ormy.Statement) error {
 		if stmt.Schema != nil {
 			if field := stmt.Schema.LookUpField(field); field != nil {
 				columnTypes, err := m.DB.Migrator().ColumnTypes(value)
@@ -412,7 +412,7 @@ func (m Migrator) AlterColumn(value interface{}, field string) error {
 				if v, ok := fieldColumnType.DefaultValue(); (field.DefaultValueInterface == nil && ok) || v != field.DefaultValue {
 					if field.HasDefaultValue && (field.DefaultValueInterface != nil || field.DefaultValue != "") {
 						if field.DefaultValueInterface != nil {
-							defaultStmt := &gorm.Statement{Vars: []interface{}{field.DefaultValueInterface}}
+							defaultStmt := &ormy.Statement{Vars: []interface{}{field.DefaultValueInterface}}
 							m.Dialector.BindVarTo(defaultStmt, defaultStmt, field.DefaultValueInterface)
 							if err := m.DB.Exec("ALTER TABLE ? ALTER COLUMN ? SET DEFAULT ?", m.CurrentTable(stmt), clause.Column{Name: field.DBName}, clause.Expr{SQL: m.Dialector.Explain(defaultStmt.SQL.String(), field.DefaultValueInterface)}).Error; err != nil {
 								return err
@@ -447,7 +447,7 @@ func (m Migrator) AlterColumn(value interface{}, field string) error {
 	return nil
 }
 
-func (m Migrator) modifyColumn(stmt *gorm.Statement, field *schema.Field, targetType clause.Expr, existingColumn *migrator.ColumnType) error {
+func (m Migrator) modifyColumn(stmt *ormy.Statement, field *schema.Field, targetType clause.Expr, existingColumn *migrator.ColumnType) error {
 	alterSQL := "ALTER TABLE ? ALTER COLUMN ? TYPE ? USING ?::?"
 	isUncastableDefaultValue := false
 
@@ -472,7 +472,7 @@ func (m Migrator) modifyColumn(stmt *gorm.Statement, field *schema.Field, target
 
 func (m Migrator) HasConstraint(value interface{}, name string) bool {
 	var count int64
-	m.RunWithValue(value, func(stmt *gorm.Statement) error {
+	m.RunWithValue(value, func(stmt *ormy.Statement) error {
 		constraint, table := m.GuessConstraintInterfaceAndTable(stmt, name)
 		if constraint != nil {
 			name = constraint.GetName()
@@ -488,9 +488,9 @@ func (m Migrator) HasConstraint(value interface{}, name string) bool {
 	return count > 0
 }
 
-func (m Migrator) ColumnTypes(value interface{}) (columnTypes []gorm.ColumnType, err error) {
-	columnTypes = make([]gorm.ColumnType, 0)
-	err = m.RunWithValue(value, func(stmt *gorm.Statement) error {
+func (m Migrator) ColumnTypes(value interface{}) (columnTypes []ormy.ColumnType, err error) {
+	columnTypes = make([]ormy.ColumnType, 0)
+	err = m.RunWithValue(value, func(stmt *ormy.Statement) error {
 		var (
 			currentDatabase      = m.DB.Migrator().CurrentDatabase()
 			currentSchema, table = m.CurrentSchema(stmt, stmt.Table)
@@ -642,7 +642,7 @@ func (m Migrator) GetRows(currentSchema interface{}, table interface{}) (*sql.Ro
 		name = fmt.Sprintf("%v.%v", currentSchema, table)
 	}
 
-	return m.DB.Session(&gorm.Session{}).Table(name).Limit(1).Scopes(func(d *gorm.DB) *gorm.DB {
+	return m.DB.Session(&ormy.Session{}).Table(name).Limit(1).Scopes(func(d *ormy.DB) *ormy.DB {
 		dialector, _ := m.Dialector.(Dialector)
 		// use simple protocol
 		if !m.DB.PrepareStmt && (dialector.Config != nil && (dialector.Config.DriverName == "" || dialector.Config.DriverName == "pgx")) {
@@ -652,7 +652,7 @@ func (m Migrator) GetRows(currentSchema interface{}, table interface{}) (*sql.Ro
 	}).Rows()
 }
 
-func (m Migrator) CurrentSchema(stmt *gorm.Statement, table string) (interface{}, interface{}) {
+func (m Migrator) CurrentSchema(stmt *ormy.Statement, table string) (interface{}, interface{}) {
 	if strings.Contains(table, ".") {
 		if tables := strings.Split(table, `.`); len(tables) == 2 {
 			return tables[0], tables[1]
@@ -667,7 +667,7 @@ func (m Migrator) CurrentSchema(stmt *gorm.Statement, table string) (interface{}
 	return clause.Expr{SQL: "CURRENT_SCHEMA()"}, table
 }
 
-func (m Migrator) CreateSequence(tx *gorm.DB, stmt *gorm.Statement, field *schema.Field,
+func (m Migrator) CreateSequence(tx *ormy.DB, stmt *ormy.Statement, field *schema.Field,
 	serialDatabaseType string) (err error) {
 
 	_, table := m.CurrentSchema(stmt, stmt.Table)
@@ -691,7 +691,7 @@ func (m Migrator) CreateSequence(tx *gorm.DB, stmt *gorm.Statement, field *schem
 	return
 }
 
-func (m Migrator) UpdateSequence(tx *gorm.DB, stmt *gorm.Statement, field *schema.Field,
+func (m Migrator) UpdateSequence(tx *ormy.DB, stmt *ormy.Statement, field *schema.Field,
 	serialDatabaseType string) (err error) {
 
 	sequenceName, err := m.getColumnSequenceName(tx, stmt, field)
@@ -710,7 +710,7 @@ func (m Migrator) UpdateSequence(tx *gorm.DB, stmt *gorm.Statement, field *schem
 	return
 }
 
-func (m Migrator) DeleteSequence(tx *gorm.DB, stmt *gorm.Statement, field *schema.Field,
+func (m Migrator) DeleteSequence(tx *ormy.DB, stmt *ormy.Statement, field *schema.Field,
 	fileType clause.Expr) (err error) {
 
 	sequenceName, err := m.getColumnSequenceName(tx, stmt, field)
@@ -734,7 +734,7 @@ func (m Migrator) DeleteSequence(tx *gorm.DB, stmt *gorm.Statement, field *schem
 	return
 }
 
-func (m Migrator) getColumnSequenceName(tx *gorm.DB, stmt *gorm.Statement, field *schema.Field) (
+func (m Migrator) getColumnSequenceName(tx *ormy.DB, stmt *ormy.Statement, field *schema.Field) (
 	sequenceName string, err error) {
 	_, table := m.CurrentSchema(stmt, stmt.Table)
 
@@ -755,10 +755,10 @@ func (m Migrator) getColumnSequenceName(tx *gorm.DB, stmt *gorm.Statement, field
 	return
 }
 
-func (m Migrator) GetIndexes(value interface{}) ([]gorm.Index, error) {
-	indexes := make([]gorm.Index, 0)
+func (m Migrator) GetIndexes(value interface{}) ([]ormy.Index, error) {
+	indexes := make([]ormy.Index, 0)
 
-	err := m.RunWithValue(value, func(stmt *gorm.Statement) error {
+	err := m.RunWithValue(value, func(stmt *ormy.Statement) error {
 		result := make([]*Index, 0)
 		currentSchema, curTable := m.CurrentSchema(stmt, stmt.Table)
 		scanErr := m.queryRaw(indexSql+" AND ct.relnamespace = (SELECT oid FROM pg_namespace WHERE nspname = ?)", curTable, currentSchema).Scan(&result).Error
@@ -813,7 +813,7 @@ func (m Migrator) GetTypeAliases(databaseTypeName string) []string {
 // should reset prepared stmts when table changed
 func (m Migrator) resetPreparedStmts() {
 	if m.DB.PrepareStmt {
-		if pdb, ok := m.DB.ConnPool.(*gorm.PreparedStmtDB); ok {
+		if pdb, ok := m.DB.ConnPool.(*ormy.PreparedStmtDB); ok {
 			pdb.Reset()
 		}
 	}
