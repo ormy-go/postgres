@@ -162,7 +162,14 @@ func (m Migrator) CreateIndex(value interface{}, name string) error {
 					createIndexSQL += " WHERE " + idx.Where
 				}
 
-				return m.DB.Exec(createIndexSQL, values...).Error
+				if err := m.DB.Exec(createIndexSQL, values...).Error; err != nil || m.DB.DryRun {
+					return err
+				}
+				// Index names are unique per schema, and IF NOT EXISTS silently skips a name another table holds.
+				if !m.HasIndex(value, idx.Name) {
+					return fmt.Errorf("index %s was not created on table %s: another relation in the schema already uses that name", idx.Name, stmt.Table)
+				}
+				return nil
 			}
 		}
 
